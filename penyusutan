@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kalkulator Penyusutan Aset</title>
+    <!-- Memuat Tailwind CSS dari CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Menggunakan font Inter */
+        @import url('https_//fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        /* Style untuk input number agar tidak menampilkan panah spinner */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 font-inter min-h-screen flex items-center justify-center p-4">
+
+    <div class="w-full max-w-4xl mx-auto">
+        <div class="bg-white rounded-xl shadow-xl overflow-hidden">
+            <div class="p-8 md:p-10">
+                <h1 class="text-3xl font-bold text-gray-800 mb-6 text-center">
+                    Kalkulator Penyusutan Aset
+                </h1>
+                <p class="text-center text-gray-600 mb-8">
+                    Hitung penyusutan aset menggunakan metode Garis Lurus atau Saldo Menurun Ganda.
+                </p>
+
+                <!-- Form Input -->
+                <form id="depreciation-form" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <label for="asset-cost" class="block text-sm font-medium text-gray-700 mb-1">
+                            Harga Perolehan Aset (Rp)
+                        </label>
+                        <input type="number" id="asset-cost" placeholder="Contoh: 120000000"
+                               class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 text-lg p-3" required>
+                    </div>
+                    <div>
+                        <label for="salvage-value" class="block text-sm font-medium text-gray-700 mb-1">
+                            Nilai Residu / Sisa (Rp)
+                        </label>
+                        <input type="number" id="salvage-value" placeholder="Contoh: 20000000"
+                               class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 text-lg p-3" value="0" required>
+                    </div>
+                    <div>
+                        <label for="useful-life" class="block text-sm font-medium text-gray-700 mb-1">
+                            Masa Manfaat (Tahun)
+                        </label>
+                        <input type="number" id="useful-life" placeholder="Contoh: 5"
+                               class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 text-lg p-3" required>
+                    </div>
+                    <div>
+                        <label for="purchase-date" class="block text-sm font-medium text-gray-700 mb-1">
+                            Tanggal Pembelian Aset
+                        </label>
+                        <input type="date" id="purchase-date"
+                               class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 text-lg p-3" required>
+                    </div>
+                    
+                    <!-- Pilihan Metode Baru -->
+                    <div class="md:col-span-2">
+                        <label for="depreciation-method" class="block text-sm font-medium text-gray-700 mb-1">
+                            Metode Penyusutan
+                        </label>
+                        <select id="depreciation-method" class="w-full border-gray-300 rounded-lg shadow-sm focus:ring-blue-500 focus:border-blue-500 text-lg p-3" required>
+                            <option value="straight-line" selected>Garis Lurus (Straight-Line)</option>
+                            <option value="double-declining">Saldo Menurun Ganda (Double Declining)</option>
+                        </select>
+                    </div>
+
+                    <div class="md:col-span-2 text-center mt-4">
+                        <button type="submit"
+                                class="w-full md:w-auto bg-blue-600 text-white px-10 py-3 rounded-lg font-semibold text-lg hover:bg-blue-700 transition duration-300 shadow-md">
+                            Hitung Jadwal Penyusutan
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Container untuk Pesan Error -->
+                <div id="error-message" class="hidden bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg mt-6" role="alert">
+                    <span class="block sm:inline" id="error-text"></span>
+                </div>
+            </div>
+
+            <!-- Container Hasil -->
+            <div id="results-container" class="hidden px-8 md:px-10 pb-10">
+                <h2 class="text-2xl font-bold text-gray-800 mb-6 text-center">
+                    Jadwal Penyusutan Aset
+                </h2>
+                
+                <!-- Ringkasan Perhitungan -->
+                <div class="bg-gray-50 p-6 rounded-lg mb-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <!-- Ringkasan Baru untuk Metode -->
+                    <div>
+                        <p class="text-sm text-gray-600">Metode</p>
+                        <p class="text-xl font-semibold text-gray-900" id="summary-method"></p>
+                    </div>
+                    <!-- Kontainer untuk ringkasan SL -->
+                    <div id="summary-annual-container">
+                        <p class="text-sm text-gray-600">Penyusutan per Tahun (Penuh)</p>
+                        <p class="text-xl font-semibold text-gray-900" id="summary-annual"></p>
+                    </div>
+                    <div id="summary-monthly-container">
+                        <p class="text-sm text-gray-600">Penyusutan per Bulan</p>
+                        <p class="text-xl font-semibold text-gray-900" id="summary-monthly"></p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-600">Tahun Pertama (Bulan)</p>
+                        <p class="text-xl font-semibold text-gray-900" id="summary-first-year"></p>
+                    </div>
+                    <div>
+                        <p class="text-sm text-gray-600">Tahun Terakhir (Bulan)</p>
+                        <p class="text-xl font-semibold text-gray-900" id="summary-last-year"></p>
+                    </div>
+                </div>
+
+                <!-- Tabel Hasil -->
+                <div class="overflow-x-auto shadow-md rounded-lg">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tahun</th>
+                                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Deskripsi</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Penyusutan Tahunan</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Akumulasi Penyusutan</th>
+                                <th class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Nilai Buku</th>
+                            </tr>
+                        </thead>
+                        <tbody id="schedule-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Baris akan ditambahkan oleh JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+        <script>
+        const form = document.getElementById('depreciation-form');
+        const resultsContainer = document.getElementById('results-container');
+        const scheduleBody = document.getElementById('schedule-body');
+        const errorContainer = document.getElementById('error-message');
+        const errorText = document.getElementById('error-text');
+
+        // Helper untuk format mata uang IDR
+        function formatCurrency(value) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0,
+                maximumFractionDigits: 0
+            }).format(value);
+        }
+
+        // Fungsi untuk menampilkan error
+        function showError(message) {
+            errorText.textContent = message;
+            errorContainer.classList.remove('hidden');
+            resultsContainer.classList.add('hidden');
+        }
+
+        // Fungsi untuk menyembunyikan error
+        function clearError() {
+            errorContainer.classList.add('hidden');
+        }
+
+        // --- FUNGSI KALKULASI DIPISAH ---
+
+        /**
+         * Menghitung jadwal penyusutan Garis Lurus (Straight-Line)
+         */
+        function calculateStraightLine(cost, salvage, lifeInYears, purchaseMonth, purchaseYear) {
+            const depreciableBase = cost - salvage;
+            const totalMonthsLife = lifeInYears * 12;
+            const monthlyDepreciation = depreciableBase / totalMonthsLife;
+            const annualDepreciation = monthlyDepreciation * 12;
+            const monthsInFirstYear = 12 - purchaseMonth + 1;
+
+            let accumulatedDep = 0;
+            let currentBookValue = cost;
+            let scheduleHTML = `
+                <tr class="font-medium bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap">${purchaseYear}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">Nilai Awal Perolehan</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">-</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">-</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">${formatCurrency(currentBookValue)}</td>
+                </tr>
+            `;
+
+            let currentYear = purchaseYear;
+            let totalMonthsDeprecated = 0;
+
+            while (totalMonthsDeprecated < totalMonthsLife) {
+                let monthsThisYear = 0;
+                let depreciationThisYear = 0;
+                let yearLabel = currentYear;
+                let description = '';
+
+                if (totalMonthsDeprecated === 0) {
+                    monthsThisYear = monthsInFirstYear;
+                } else {
+                    const monthsRemaining = totalMonthsLife - totalMonthsDeprecated;
+                    monthsThisYear = Math.min(12, monthsRemaining);
+                }
+
+                if (monthsThisYear <= 0) break;
+
+                description = `Tahun ${yearLabel} (${monthsThisYear} ${monthsThisYear < 12 ? 'bulan' : 'bulan penuh'})`;
+                
+                let remainingDepreciable = depreciableBase - accumulatedDep;
+                depreciationThisYear = Math.min(monthlyDepreciation * monthsThisYear, remainingDepreciable);
+
+                if (totalMonthsDeprecated + monthsThisYear >= totalMonthsLife) {
+                    depreciationThisYear = remainingDepreciable;
+                }
+
+                accumulatedDep += depreciationThisYear;
+                currentBookValue = cost - accumulatedDep;
+                totalMonthsDeprecated += monthsThisYear;
+
+                scheduleHTML += `
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap">${yearLabel}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${description}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right">${formatCurrency(depreciationThisYear)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right">${formatCurrency(accumulatedDep)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right">${formatCurrency(currentBookValue)}</td>
+                    </tr>
+                `;
+                currentYear++;
+            }
+
+            return {
+                html: scheduleHTML,
+                summary: {
+                    annual: annualDepreciation,
+                    monthly: monthlyDepreciation
+                }
+            };
+        }
+
+        /**
+         * Menghitung jadwal penyusutan Saldo Menurun Ganda (Double Declining)
+         */
+        function calculateDoubleDeclining(cost, salvage, lifeInYears, purchaseMonth, purchaseYear) {
+            const rate = 2 / lifeInYears;
+            const totalMonthsLife = lifeInYears * 12;
+            const monthsInFirstYear = 12 - purchaseMonth + 1;
+
+            let accumulatedDep = 0;
+            let currentBookValue = cost;
+            let scheduleHTML = `
+                <tr class="font-medium bg-gray-50">
+                    <td class="px-6 py-4 whitespace-nowrap">${purchaseYear}</td>
+                    <td class="px-6 py-4 whitespace-nowrap">Nilai Awal Perolehan</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">-</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">-</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-right">${formatCurrency(currentBookValue)}</td>
+                </tr>
+            `;
+
+            let currentYear = purchaseYear;
+            let totalMonthsDeprecated = 0;
+
+            while (totalMonthsDeprecated < totalMonthsLife) {
+                let bookValueAtStartOfYear = currentBookValue;
+                let monthsThisYear = 0;
+                let description = '';
+
+                if (totalMonthsDeprecated === 0) {
+                    monthsThisYear = monthsInFirstYear;
+                } else {
+                    const monthsRemaining = totalMonthsLife - totalMonthsDeprecated;
+                    monthsThisYear = Math.min(12, monthsRemaining);
+                }
+
+                if (monthsThisYear <= 0) break;
+
+                description = `Tahun ${currentYear} (${monthsThisYear} ${monthsThisYear < 12 ? 'bulan' : 'bulan penuh'})`;
+                
+                // Kalkulasi DD
+                const fullAnnualDep = bookValueAtStartOfYear * rate;
+                let depreciationThisYear = fullAnnualDep * (monthsThisYear / 12);
+
+                // Cek batas nilai residu
+                const remainingValueToDepreciate = currentBookValue - salvage;
+                if (depreciationThisYear > remainingValueToDepreciate) {
+                    depreciationThisYear = Math.max(0, remainingValueToDepreciate);
+                }
+
+                // Pastikan di akhir tidak kurang dari nilai residu
+                if (totalMonthsDeprecated + monthsThisYear >= totalMonthsLife) {
+                    depreciationThisYear = Math.max(0, currentBookValue - salvage);
+                }
+
+                accumulatedDep += depreciationThisYear;
+                currentBookValue -= depreciationThisYear;
+                totalMonthsDeprecated += monthsThisYear;
+
+                scheduleHTML += `
+                    <tr>
+                        <td class="px-6 py-4 whitespace-nowrap">${currentYear}</td>
+                        <td class="px-6 py-4 whitespace-nowrap">${description}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right">${formatCurrency(depreciationThisYear)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right">${formatCurrency(accumulatedDep)}</td>
+                        <td class="px-6 py-4 whitespace-nowrap text-right">${formatCurrency(currentBookValue)}</td>
+                    </tr>
+                `;
+                currentYear++;
+            }
+            
+            return { html: scheduleHTML, summary: {} }; // Tidak ada summary bulanan/tahunan yg konstan
+        }
+
+
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            clearError();
+
+            const cost = parseFloat(document.getElementById('asset-cost').value);
+            const salvage = parseFloat(document.getElementById('salvage-value').value);
+            const lifeInYears = parseFloat(document.getElementById('useful-life').value);
+            const purchaseDateStr = document.getElementById('purchase-date').value;
+            const method = document.getElementById('depreciation-method').value;
+
+            // Validasi Input
+            if (isNaN(cost) || isNaN(salvage) || isNaN(lifeInYears) || !purchaseDateStr) {
+                showError('Semua field harus diisi dengan angka yang valid.');
+                return;
+            }
+            if (cost <= 0) {
+                showError('Harga perolehan aset harus lebih besar dari nol.');
+                return;
+            }
+            if (salvage < 0) {
+                showError('Nilai residu tidak boleh negatif.');
+                return;
+            }
+             if (lifeInYears <= 0) {
+                showError('Masa manfaat harus lebih besar dari nol.');
+                return;
+            }
+            if (salvage >= cost) {
+                showError('Nilai residu harus lebih kecil dari harga perolehan aset.');
+                return;
+            }
+
+            const purchaseDate = new Date(purchaseDateStr);
+            // Tambah 1 hari untuk menghindari masalah zona waktu saat mengambil tanggal
+            const safePurchaseDate = new Date(purchaseDate.getTime() + (purchaseDate.getTimezoneOffset() * 60000) + (24 * 60 * 60000));
+            
+            const purchaseMonth = safePurchaseDate.getMonth() + 1; // 1-12
+            const purchaseYear = safePurchaseDate.getFullYear();
+
+            // --- Logika Kalkulasi ---
+            const totalMonthsLife = lifeInYears * 12;
+            const monthsInFirstYear = 12 - purchaseMonth + 1;
+            const monthsInLastYear = (totalMonthsLife - monthsInFirstYear) % 12;
+            
+            let calculation;
+            const summaryAnnualContainer = document.getElementById('summary-annual-container');
+            const summaryMonthlyContainer = document.getElementById('summary-monthly-container');
+
+            if (method === 'straight-line') {
+                calculation = calculateStraightLine(cost, salvage, lifeInYears, purchaseMonth, purchaseYear);
+                
+                // Tampilkan ringkasan SL
+                document.getElementById('summary-annual').textContent = formatCurrency(calculation.summary.annual);
+                document.getElementById('summary-monthly').textContent = formatCurrency(calculation.summary.monthly);
+                summaryAnnualContainer.style.display = 'block';
+                summaryMonthlyContainer.style.display = 'block';
+                document.getElementById('summary-method').textContent = "Garis Lurus";
+
+            } else if (method === 'double-declining') {
+                calculation = calculateDoubleDeclining(cost, salvage, lifeInYears, purchaseMonth, purchaseYear);
+                
+                // Sembunyikan ringkasan SL
+                summaryAnnualContainer.style.display = 'none';
+                summaryMonthlyContainer.style.display = 'none';
+                document.getElementById('summary-method').textContent = "Saldo Menurun Ganda";
+            }
+            
+            // ===== BLOK YANG DIHAPUS =====
+            // Seluruh blok 'while (totalMonthsDeprecated < totalMonthsLife)'
+            // yang ada di sini sebelumnya telah dihapus karena
+            // menyebabkan error 'depreciableBase is not defined'.
+            // Perhitungan sekarang sudah ditangani sepenuhnya oleh
+            // fungsi calculateStraightLine() dan calculateDoubleDeclining().
+            // =============================
+
+            // Tampilkan hasil
+            scheduleBody.innerHTML = calculation.html; // <-- Diubah untuk mengambil HTML dari fungsi
+
+            // Isi Ringkasan
+            document.getElementById('summary-first-year').textContent = `${monthsInFirstYear} Bulan`;
+            document.getElementById('summary-last-year').textContent = `${monthsInLastYear === 0 ? 12 : monthsInLastYear} Bulan`;
+
+            resultsContainer.classList.remove('hidden');
+            
+            // Scroll ke hasil
+             resultsContainer.scrollIntoView({ behavior: 'smooth' });
+        });
+    </script>
+
+</body>
+</html>
